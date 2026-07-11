@@ -579,7 +579,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "trim-whitespace-rs"
+name = "trim"
 version = "0.1.0"
 dependencies = [
  "clap",

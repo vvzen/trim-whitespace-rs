@@ -9,3 +9,13 @@ color-eyre = "0.6.5"
 
 [dev-dependencies]
 rstest = "0.26.1"
+
+[profile.release]
+# Automatically strip symbols from the binary.
+strip = true
+# Optimize for size rather than speed.
+opt-level = "z"
+# Enable link-time optimization so the linker can remove unused code.
+lto = true
+# Use a single codegen unit so the optimizer can see all code at once.
+codegen-units = 1
