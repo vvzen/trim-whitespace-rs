@@ -1,3 +1,4 @@
+use std::collections::VecDeque;
 use std::io::{Read, Write};
 
 use clap::Parser;
@@ -44,8 +45,6 @@ fn is_whitespace_leading_to_newline(i: usize, buf: &[u8]) -> bool {
 }
 
 fn trim_v2(buf: &[u8]) -> Vec<u8> {
-    use std::collections::VecDeque;
-
     let mut i = 0;
     let mut new_bytes = VecDeque::new();
 
