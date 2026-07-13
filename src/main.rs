@@ -18,9 +18,15 @@ struct Cli {
     #[arg(short, long, default_value_t = false)]
     in_place: bool,
 
-    /// Use a slightly different algo.
-    #[arg(short, long, default_value_t = false)]
-    use_v2_algo: bool,
+    /// Use different algos for the trimming. Currently only used for perf tests.
+    #[arg(short, long)]
+    algo_choice: AlgoChoice,
+}
+
+#[derive(clap::ValueEnum, Clone)]
+enum AlgoChoice {
+    V1,
+    V2,
 }
 
 fn is_whitespace_leading_to_newline(i: usize, buf: &[u8]) -> bool {
@@ -46,7 +52,7 @@ fn is_whitespace_leading_to_newline(i: usize, buf: &[u8]) -> bool {
 
 fn trim_v2(buf: &[u8]) -> Vec<u8> {
     let mut i = 0;
-    let mut new_bytes = VecDeque::new();
+    let mut new_bytes = VecDeque::with_capacity(buf.len());
 
     let is_whitespace = |bytes: &VecDeque<u8>, index| bytes.get(index).is_some_and(|b| *b == b' ');
 
@@ -137,10 +143,9 @@ fn main() -> eyre::Result<()> {
             .with_suggestion(|| "Does the file exist and is readable?")?
     };
 
-    let trimmed = if cli.use_v2_algo {
-        trim_v2(&contents)
-    } else {
-        trim(&contents)
+    let trimmed = match cli.algo_choice {
+        AlgoChoice::V1 => trim(&contents),
+        AlgoChoice::V2 => trim_v2(&contents),
     };
 
     if cli.in_place {
