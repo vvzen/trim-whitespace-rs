@@ -2,8 +2,8 @@ use std::io::{Read, Write};
 
 use clap::Parser;
 use color_eyre::{
-    eyre::{self, Context},
     Section,
+    eyre::{self, Context},
 };
 
 /// Trim trailing whitespace from files.
@@ -16,6 +16,10 @@ struct Cli {
     /// Update the given file in place instead of writing on stdout.
     #[arg(short, long, default_value_t = false)]
     in_place: bool,
+
+    /// Use a slightly different algo.
+    #[arg(short, long, default_value_t = false)]
+    use_v2_algo: bool,
 }
 
 fn is_whitespace_leading_to_newline(i: usize, buf: &[u8]) -> bool {
@@ -39,6 +43,46 @@ fn is_whitespace_leading_to_newline(i: usize, buf: &[u8]) -> bool {
     true
 }
 
+fn trim_v2(buf: &[u8]) -> Vec<u8> {
+    use std::collections::VecDeque;
+
+    let mut i = 0;
+    let mut new_bytes = VecDeque::new();
+
+    let is_whitespace = |bytes: &VecDeque<u8>, index| bytes.get(index).is_some_and(|b| *b == b' ');
+
+    while let Some(current_byte) = buf.get(i) {
+        new_bytes.push_back(*current_byte);
+
+        // Did we finish reading the current line?
+        let next_byte = buf.get(i + 1);
+        let reached_eol = next_byte.is_none() || next_byte.is_some_and(|v| *v == b'\n');
+
+        // Navigate from the end and remove consecutive whitespaces
+        if reached_eol {
+            let mut j = new_bytes.len() - 1;
+            let mut found_whitespace = is_whitespace(&new_bytes, j);
+
+            while found_whitespace {
+                new_bytes.pop_back();
+
+                if j <= 0 {
+                    break;
+                }
+
+                j -= 1;
+                found_whitespace = is_whitespace(&new_bytes, j);
+            }
+        }
+
+        i += 1;
+    }
+
+    // TODO: Not sure if this is heavily inefficient
+    let new_bytes = Vec::from(new_bytes);
+    new_bytes
+}
+
 fn trim(buf: &[u8]) -> Vec<u8> {
     let mut new_bytes = Vec::new();
 
@@ -55,7 +99,9 @@ fn trim(buf: &[u8]) -> Vec<u8> {
             continue;
         }
 
-        // FIXME: This is currently O(n**2) because we loop inside a loop
+        // FIXME: This is currently O(n**2) because we loop inside a loop.
+        // I tried in v2 to get smarter, but I still didn't manage to fully
+        // avoid the extra looping from the back.
         if !is_whitespace_leading_to_newline(i, buf) {
             new_bytes.push(current_byte);
         }
@@ -92,7 +138,12 @@ fn main() -> eyre::Result<()> {
             .with_suggestion(|| "Does the file exist and is readable?")?
     };
 
-    let trimmed = trim(&contents);
+    let trimmed = if cli.use_v2_algo {
+        trim_v2(&contents)
+    } else {
+        trim(&contents)
+    };
+
     if cli.in_place {
         // TODO: `write` is not atomic. Perform an atomic write instead (write to temp file, then rename)
         std::fs::write(&file_path, trimmed)
@@ -108,7 +159,7 @@ fn main() -> eyre::Result<()> {
 #[cfg(test)]
 mod tests {
 
-    use super::*;
+    use super::trim_v2 as trim;
     use rstest::rstest;
     use std::path::PathBuf;
 
@@ -127,6 +178,7 @@ mod tests {
     )]
     #[case(b"", b"")]
     #[case(b" - hello, there", b" - hello, there")]
+    #[case(b"double  spaces within are fine", b"double  spaces within are fine")]
     #[case(b" \n", b"\n")]
     #[case(&[0x68, 0x65, 0x6c, 0x6c, 0x6f, 0x20, 0x77, 0x6f, 0x72, 0x6c, 0x64, 0x20 ], b"hello world")]
     fn test_trim(#[case] input_text: &[u8], #[case] expected_result: &[u8]) {
