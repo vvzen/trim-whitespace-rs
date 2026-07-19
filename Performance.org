@@ -12,14 +12,14 @@ See ~bench.sh~ for the exact command used.
 Testing ~--algo-choice v1~ vs ~--algo-choice v2~.
 #+begin_src :noeval
 Benchmark 1: v1
-  Time (mean ± σ):      21.0 ms ±   5.7 ms    [User: 14.6 ms, System: 6.3 ms]
-  Range (min … max):    12.4 ms …  35.2 ms    207 runs
+  Time (mean ± σ):      19.5 ms ±   3.9 ms    [User: 14.1 ms, System: 5.3 ms]
+  Range (min … max):    13.9 ms …  36.1 ms    135 runs
  
 Benchmark 2: v2
-  Time (mean ± σ):      19.2 ms ±   5.9 ms    [User: 13.0 ms, System: 6.1 ms]
-  Range (min … max):     9.4 ms …  35.8 ms    206 runs
+  Time (mean ± σ):      16.8 ms ±   4.9 ms    [User: 9.5 ms, System: 7.1 ms]
+  Range (min … max):     7.2 ms …  31.1 ms    148 runs
  
 Summary
   v2 ran
-    1.09 ± 0.45 times faster than v1
+    1.16 ± 0.41 times faster than v1
 #+end_src
