@@ -57,7 +57,6 @@ pub mod v2 {
     #[inline(always)]
     fn find_to_trim(start: usize, buf: &[u8], end: usize) -> &[u8] {
         let mut end = end;
-        // TODO: Use SIMD here too?
         while end > start && buf[end - 1] == b' ' {
             end -= 1;
         }
