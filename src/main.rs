@@ -2,9 +2,13 @@ use std::io::{Read, Write};
 
 use clap::Parser;
 use color_eyre::{
-    eyre::{self, Context},
     Section,
+    eyre::{self, Context},
 };
+
+mod trim;
+
+use crate::trim::{v1, v2};
 
 /// Trim trailing whitespace from files.
 #[derive(Parser)]
@@ -16,52 +20,17 @@ struct Cli {
     /// Update the given file in place instead of writing on stdout.
     #[arg(short, long, default_value_t = false)]
     in_place: bool,
+
+    /// Use different algos for the trimming. Currently only used for perf tests.
+    #[arg(short, long, default_value = "v2")]
+    algo_choice: Option<AlgoChoice>,
 }
 
-fn is_whitespace_leading_to_newline(i: usize, buf: &[u8]) -> bool {
-    let mut j = i;
-
-    while let Some(current_byte) = buf.get(j) {
-        // Found a newline? exit
-        if *current_byte == b'\n' {
-            break;
-        }
-
-        // No whitespace, exit
-        if !current_byte.is_ascii_whitespace() {
-            return false;
-        }
-
-        // Found, keep going..
-        j += 1;
-    }
-
-    true
-}
-
-fn trim(buf: &[u8]) -> Vec<u8> {
-    let mut new_bytes = Vec::new();
-
-    // TODO:
-    // Easier algo:
-    // Every time we find a whitespace, if it's close (on the right) to another newline
-    // (or connected to a newline via series of whitespaces) then skip this byte.
-    for (i, _) in buf.iter().enumerate() {
-        let current_byte = buf[i];
-
-        // Newline?
-        if current_byte == b'\n' {
-            new_bytes.push(current_byte);
-            continue;
-        }
-
-        // FIXME: This is currently O(n**2) because we loop inside a loop
-        if !is_whitespace_leading_to_newline(i, buf) {
-            new_bytes.push(current_byte);
-        }
-    }
-
-    new_bytes
+#[derive(clap::ValueEnum, Clone, Default)]
+enum AlgoChoice {
+    V1,
+    #[default]
+    V2,
 }
 
 fn main() -> eyre::Result<()> {
@@ -92,7 +61,11 @@ fn main() -> eyre::Result<()> {
             .with_suggestion(|| "Does the file exist and is readable?")?
     };
 
-    let trimmed = trim(&contents);
+    let trimmed = match cli.algo_choice.unwrap_or_default() {
+        AlgoChoice::V1 => v1::trim(&contents),
+        AlgoChoice::V2 => v2::trim(&contents),
+    };
+
     if cli.in_place {
         // TODO: `write` is not atomic. Perform an atomic write instead (write to temp file, then rename)
         std::fs::write(&file_path, trimmed)
@@ -108,7 +81,7 @@ fn main() -> eyre::Result<()> {
 #[cfg(test)]
 mod tests {
 
-    use super::*;
+    use super::v2::trim;
     use rstest::rstest;
     use std::path::PathBuf;
 
@@ -127,6 +100,7 @@ mod tests {
     )]
     #[case(b"", b"")]
     #[case(b" - hello, there", b" - hello, there")]
+    #[case(b"double  spaces within are fine", b"double  spaces within are fine")]
     #[case(b" \n", b"\n")]
     #[case(&[0x68, 0x65, 0x6c, 0x6c, 0x6f, 0x20, 0x77, 0x6f, 0x72, 0x6c, 0x64, 0x20 ], b"hello world")]
     fn test_trim(#[case] input_text: &[u8], #[case] expected_result: &[u8]) {
