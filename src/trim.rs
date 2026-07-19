@@ -50,13 +50,12 @@ pub mod v1 {
 
 pub mod v2 {
     pub fn trim(buf: &[u8]) -> Vec<u8> {
-        let mut i = 0;
         let mut new_bytes = Vec::with_capacity(buf.len());
 
         let is_whitespace = |bytes: &Vec<u8>, index| bytes.get(index).is_some_and(|b| *b == b' ');
 
-        while let Some(current_byte) = buf.get(i) {
-            new_bytes.push(*current_byte);
+        for (i, &byte) in buf.iter().enumerate() {
+            new_bytes.push(byte);
 
             // Did we finish reading the current line?
             let next_byte = buf.get(i + 1);
@@ -78,8 +77,6 @@ pub mod v2 {
                     found_whitespace = is_whitespace(&new_bytes, j);
                 }
             }
-
-            i += 1;
         }
 
         new_bytes
