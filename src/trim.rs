@@ -73,7 +73,7 @@ pub mod v2 {
                 while found_whitespace {
                     new_bytes.pop_back();
 
-                    if j <= 0 {
+                    if j == 0 {
                         break;
                     }
 
