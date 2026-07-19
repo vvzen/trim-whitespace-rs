@@ -49,34 +49,42 @@ pub mod v1 {
 }
 
 pub mod v2 {
+    const NEWLINE: u8 = b'\n';
+
+    // Traverse `buf` from the end and keep going as long as we encounter whitespace bytes.
+    // Then, return a slice of the original `buf` representing the portion of the original
+    // buffer that doesn't include any trailing whitespaces.
+    #[inline(always)]
+    fn find_to_trim(line_start: usize, buf: &[u8], end: usize) -> &[u8] {
+        let mut end = end;
+        while end > line_start && buf[end - 1] == b' ' {
+            end -= 1;
+        }
+        &buf[line_start..end]
+    }
+
     pub fn trim(buf: &[u8]) -> Vec<u8> {
+        let mut current_line_start = 0;
         let mut new_bytes = Vec::with_capacity(buf.len());
 
-        let is_whitespace = |bytes: &Vec<u8>, index| bytes.get(index).is_some_and(|b| *b == b' ');
-
         for (i, &byte) in buf.iter().enumerate() {
-            new_bytes.push(byte);
+            let reached_eol = byte == NEWLINE;
 
             // Did we finish reading the current line?
-            let next_byte = buf.get(i + 1);
-            let reached_eol = next_byte.is_none() || next_byte.is_some_and(|v| *v == b'\n');
-
             // Navigate from the end and remove consecutive whitespaces
             if reached_eol {
-                let mut j = new_bytes.len() - 1;
-                let mut found_whitespace = is_whitespace(&new_bytes, j);
+                let trimmed = find_to_trim(current_line_start, buf, i);
 
-                while found_whitespace {
-                    new_bytes.pop();
-
-                    if j == 0 {
-                        break;
-                    }
-
-                    j -= 1;
-                    found_whitespace = is_whitespace(&new_bytes, j);
-                }
+                new_bytes.extend_from_slice(trimmed);
+                new_bytes.push(NEWLINE);
+                current_line_start = i + 1;
             }
+        }
+
+        // Edge case handling: a buffer without newlines
+        if current_line_start < buf.len() {
+            let trimmed = find_to_trim(current_line_start, buf, buf.len());
+            new_bytes.extend_from_slice(trimmed);
         }
 
         new_bytes
