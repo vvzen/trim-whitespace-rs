@@ -51,34 +51,35 @@ pub mod v1 {
 pub mod v2 {
     const NEWLINE: u8 = b'\n';
 
-    // Traverse `buf` from the end and keep going as long as we encounter whitespace bytes.
-    // Then, return a slice of the original `buf` representing the portion of the original
-    // buffer that doesn't include any trailing whitespaces.
+    // Traverse `buf` from the end and keep going as long as we encounter whitespace bytes
+    // and we didn't go past `start`. Then, return a slice of the original `buf` representing
+    // the portion of the original buffer that doesn't include any trailing whitespaces.
     #[inline(always)]
-    fn find_to_trim(line_start: usize, buf: &[u8], end: usize) -> &[u8] {
+    fn find_to_trim(start: usize, buf: &[u8], end: usize) -> &[u8] {
         let mut end = end;
-        while end > line_start && buf[end - 1] == b' ' {
+        // TODO: Use SIMD here too?
+        while end > start && buf[end - 1] == b' ' {
             end -= 1;
         }
-        &buf[line_start..end]
+        &buf[start..end]
     }
 
     pub fn trim(buf: &[u8]) -> Vec<u8> {
-        let mut current_line_start = 0;
         let mut new_bytes = Vec::with_capacity(buf.len());
 
-        for (i, &byte) in buf.iter().enumerate() {
-            let reached_eol = byte == NEWLINE;
+        let mut pos_offset = 0;
+        let mut current_line_start = 0;
 
-            // Did we finish reading the current line?
-            // Navigate from the end and remove consecutive whitespaces
-            if reached_eol {
-                let trimmed = find_to_trim(current_line_start, buf, i);
+        // Search for newlines using memchr (should use SIMD on most platforms)
+        while let Some(i) = memchr::memchr(NEWLINE, &buf[current_line_start..]) {
+            let line_end_index = pos_offset + i;
 
-                new_bytes.extend_from_slice(trimmed);
-                new_bytes.push(NEWLINE);
-                current_line_start = i + 1;
-            }
+            let trimmed = find_to_trim(current_line_start, &buf, line_end_index);
+            new_bytes.extend_from_slice(trimmed);
+            new_bytes.push(NEWLINE);
+
+            pos_offset = line_end_index + 1;
+            current_line_start = pos_offset;
         }
 
         // Edge case handling: a buffer without newlines
