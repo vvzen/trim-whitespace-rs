@@ -26,14 +26,12 @@ struct Cli {
     algo_choice: Option<AlgoChoice>,
 }
 
-#[derive(clap::ValueEnum, Clone)]
-#[derive(Default)]
+#[derive(clap::ValueEnum, Clone, Default)]
 enum AlgoChoice {
     V1,
     #[default]
     V2,
 }
-
 
 fn main() -> eyre::Result<()> {
     color_eyre::config::HookBuilder::default()
