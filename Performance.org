@@ -3,7 +3,7 @@
 * Premise
 
 ~trim~ is probably not a speed deamon, and I have done very few (and quite loose) benchmarks.
-However, when running it against ~/usr/share/dict/words~ (which on my system has ~479823~ lines), and without actually writing to stdout, it took an average of 20ms for a complete run.
+However, when running it against ~/usr/share/dict/words~ (which on my system has ~479823~ lines), and without actually writing to stdout, it took an average of 19ms for a complete run.
 
 See ~bench.sh~ for the exact command used.
 
