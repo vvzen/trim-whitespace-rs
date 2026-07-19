@@ -49,17 +49,14 @@ pub mod v1 {
 }
 
 pub mod v2 {
-    use std::collections::VecDeque;
-
-    pub fn trim(buf: &[u8]) -> VecDeque<u8> {
+    pub fn trim(buf: &[u8]) -> Vec<u8> {
         let mut i = 0;
-        let mut new_bytes = VecDeque::with_capacity(buf.len());
+        let mut new_bytes = Vec::with_capacity(buf.len());
 
-        let is_whitespace =
-            |bytes: &VecDeque<u8>, index| bytes.get(index).is_some_and(|b| *b == b' ');
+        let is_whitespace = |bytes: &Vec<u8>, index| bytes.get(index).is_some_and(|b| *b == b' ');
 
         while let Some(current_byte) = buf.get(i) {
-            new_bytes.push_back(*current_byte);
+            new_bytes.push(*current_byte);
 
             // Did we finish reading the current line?
             let next_byte = buf.get(i + 1);
@@ -71,7 +68,7 @@ pub mod v2 {
                 let mut found_whitespace = is_whitespace(&new_bytes, j);
 
                 while found_whitespace {
-                    new_bytes.pop_back();
+                    new_bytes.pop();
 
                     if j == 0 {
                         break;
