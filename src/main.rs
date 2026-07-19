@@ -56,7 +56,7 @@ fn is_whitespace_leading_to_newline(i: usize, buf: &[u8]) -> bool {
     true
 }
 
-fn trim_v2(buf: &[u8]) -> Vec<u8> {
+fn trim_v2(buf: &[u8]) -> VecDeque<u8> {
     let mut i = 0;
     let mut new_bytes = VecDeque::with_capacity(buf.len());
 
@@ -89,8 +89,6 @@ fn trim_v2(buf: &[u8]) -> Vec<u8> {
         i += 1;
     }
 
-    // TODO: Not sure if this is heavily inefficient
-    let new_bytes = Vec::from(new_bytes);
     new_bytes
 }
 
@@ -149,18 +147,30 @@ fn main() -> eyre::Result<()> {
             .with_suggestion(|| "Does the file exist and is readable?")?
     };
 
-    let trimmed = match cli.algo_choice.unwrap_or_default() {
-        AlgoChoice::V1 => trim(&contents),
-        AlgoChoice::V2 => trim_v2(&contents),
-    };
-
-    if cli.in_place {
-        // TODO: `write` is not atomic. Perform an atomic write instead (write to temp file, then rename)
-        std::fs::write(&file_path, trimmed)
-            .with_context(|| format!("Failed to write back updates to '{}'", file_path))?;
-    } else {
-        let mut stdout = std::io::stdout().lock();
-        stdout.write_all(&trimmed)?;
+    match cli.algo_choice.unwrap_or_default() {
+        AlgoChoice::V1 => {
+            let trimmed = trim(&contents);
+            if cli.in_place {
+                // TODO: `write` is not atomic. Perform an atomic write instead (write to temp file, then rename)
+                std::fs::write(&file_path, trimmed)
+                    .with_context(|| format!("Failed to write back updates to '{}'", file_path))?;
+            } else {
+                let mut stdout = std::io::stdout().lock();
+                stdout.write_all(&trimmed)?;
+            }
+        }
+        AlgoChoice::V2 => {
+            let trimmed = trim_v2(&contents);
+            let slice = trimmed.as_slices().0;
+            if cli.in_place {
+                // TODO: `write` is not atomic. Perform an atomic write instead (write to temp file, then rename)
+                std::fs::write(&file_path, slice)
+                    .with_context(|| format!("Failed to write back updates to '{}'", file_path))?;
+            } else {
+                let mut stdout = std::io::stdout().lock();
+                stdout.write_all(slice)?;
+            }
+        }
     }
 
     Ok(())
