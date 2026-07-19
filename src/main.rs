@@ -19,14 +19,20 @@ struct Cli {
     in_place: bool,
 
     /// Use different algos for the trimming. Currently only used for perf tests.
-    #[arg(short, long)]
-    algo_choice: AlgoChoice,
+    #[arg(short, long, default_value = "v2")]
+    algo_choice: Option<AlgoChoice>,
 }
 
 #[derive(clap::ValueEnum, Clone)]
 enum AlgoChoice {
     V1,
     V2,
+}
+
+impl std::default::Default for AlgoChoice {
+    fn default() -> Self {
+        Self::V2
+    }
 }
 
 fn is_whitespace_leading_to_newline(i: usize, buf: &[u8]) -> bool {
@@ -143,7 +149,7 @@ fn main() -> eyre::Result<()> {
             .with_suggestion(|| "Does the file exist and is readable?")?
     };
 
-    let trimmed = match cli.algo_choice {
+    let trimmed = match cli.algo_choice.unwrap_or_default() {
         AlgoChoice::V1 => trim(&contents),
         AlgoChoice::V2 => trim_v2(&contents),
     };
