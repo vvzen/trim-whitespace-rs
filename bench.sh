@@ -4,8 +4,8 @@ set -e
 
 file=/usr/share/dict/words
 
-cargo flamegraph -o flamegraph-v1.svg -- -a v1 $file 1>/dev/null
-cargo flamegraph -o flamegraph-v2.svg -- -a v2 $file 1>/dev/null
+CARGO_PROFILE_RELEASE_DEBUG=true cargo flamegraph -o flamegraph-v1.svg -- -a v1 $file 1>/dev/null
+CARGO_PROFILE_RELEASE_DEBUG=true cargo flamegraph -o flamegraph-v2.svg -- -a v2 $file 1>/dev/null
 
 cargo build --release
 hyperfine \
