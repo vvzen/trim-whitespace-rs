@@ -21,6 +21,11 @@ Trim `some-file.txt` in place:
 trim -i some-file.txt
 ```
 
+You can also pass multiple files:
+```bash
+trim -i my-file-a.txt my-file-b.txt
+```
+
 Trim data passed to stdin:
 ```bash
 echo -n 'hello, world   ' | trim -
