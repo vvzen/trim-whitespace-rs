@@ -105,6 +105,7 @@ fn main() -> eyre::Result<()> {
 mod tests {
 
     use super::v2::trim;
+    use assert_cmd::Command;
     use rstest::rstest;
     use std::path::PathBuf;
 
@@ -161,5 +162,56 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
-    // TODO: CLI tests when reading multiple files
+    #[test]
+    fn test_run_from_stdin() {
+        let mut cmd = Command::cargo_bin(assert_cmd::pkg_name!()).unwrap();
+        cmd.arg("-")
+            .write_stdin("hello, world   ")
+            .assert()
+            .success()
+            .code(0)
+            .stdout("hello, world");
+    }
+
+    #[rstest]
+    #[case("test-files/lorem/input.txt", "test-files/lorem/output.txt")]
+    #[case("test-files/nonascii/input.txt", "test-files/nonascii/output.txt")]
+    #[case("test-files/unicode/input.txt", "test-files/unicode/output.txt")]
+    fn test_run_against_one_file(#[case] input_path: &str, #[case] expected_path: &str) {
+        let expected = std::fs::read_to_string(expected_path).expect("Failed to read test file");
+        let mut cmd = Command::cargo_bin(assert_cmd::pkg_name!()).unwrap();
+        cmd.arg(input_path)
+            .assert()
+            .success()
+            .code(0)
+            .stdout(expected);
+    }
+
+    #[rstest]
+    fn test_run_against_multiple_files() {
+        let input_paths = &[
+            "test-files/lorem/input.txt",
+            "test-files/nonascii/input.txt",
+            "test-files/unicode/input.txt",
+        ];
+
+        let output_paths = &[
+            "test-files/lorem/output.txt",
+            "test-files/nonascii/output.txt",
+            "test-files/unicode/output.txt",
+        ];
+
+        let mut expected = String::new();
+        for file in output_paths {
+            let content = std::fs::read_to_string(file).expect("Failed to read test file");
+            expected.push_str(&content);
+        }
+
+        let mut cmd = Command::cargo_bin(assert_cmd::pkg_name!()).unwrap();
+        cmd.args(input_paths)
+            .assert()
+            .success()
+            .code(0)
+            .stdout(expected);
+    }
 }
