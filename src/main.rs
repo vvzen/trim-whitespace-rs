@@ -14,7 +14,7 @@ use crate::trim::{v1, v2};
 #[derive(Parser)]
 #[command(author, version, about)]
 struct Cli {
-    /// Paths of the files you want to trim. Pass '-' to read from stdin instead.
+    /// Paths to the files you want to trim. Pass '-' to read from stdin instead.
     file_paths: Vec<String>,
 
     /// Update the given file in place instead of writing on stdout.
