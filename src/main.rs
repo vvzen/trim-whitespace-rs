@@ -14,8 +14,8 @@ use crate::trim::{v1, v2};
 #[derive(Parser)]
 #[command(author, version, about)]
 struct Cli {
-    /// Path to the file you want to trim. Pass '-' to read from stdin instead.
-    file_path: String,
+    /// Paths of the files you want to trim. Pass '-' to read from stdin instead.
+    file_paths: Vec<String>,
 
     /// Update the given file in place instead of writing on stdout.
     #[arg(short, long, default_value_t = false)]
@@ -33,6 +33,19 @@ enum AlgoChoice {
     V2,
 }
 
+fn trim_stdin(algo_choice: &AlgoChoice) -> eyre::Result<Vec<u8>> {
+    let mut stdin = std::io::stdin().lock();
+    let mut buf = Vec::new();
+    stdin.read_to_end(&mut buf)?;
+
+    let trimmed = match algo_choice {
+        AlgoChoice::V1 => v1::trim(&buf),
+        AlgoChoice::V2 => v2::trim(&buf),
+    };
+
+    Ok(trimmed)
+}
+
 fn main() -> eyre::Result<()> {
     color_eyre::config::HookBuilder::default()
         .display_env_section(false) // Disables the env section which includes the ugly `RUST_BACKTRACE` portion
@@ -40,9 +53,12 @@ fn main() -> eyre::Result<()> {
 
     let cli = Cli::parse();
 
-    let file_path = cli.file_path;
+    let file_paths = cli.file_paths;
+    if file_paths.is_empty() {
+        return Err(eyre::Error::msg("Please provide at least 1 file path!"));
+    }
 
-    let read_from_stdin = file_path == "-";
+    let read_from_stdin = file_paths[0] == "-";
     if read_from_stdin && cli.in_place {
         return Err(eyre::eyre!(
             "When reading from stdin, you cannot use --in-place"
@@ -50,29 +66,36 @@ fn main() -> eyre::Result<()> {
         .with_warning(|| "If the input is fed from stdin, there is no file to edit in place.");
     }
 
-    let contents = if read_from_stdin {
-        let mut stdin = std::io::stdin().lock();
-        let mut buf = Vec::new();
-        stdin.read_to_end(&mut buf)?;
-        buf
-    } else {
-        std::fs::read(&file_path)
-            .with_context(|| format!("Failed to read file at '{}'", file_path))
-            .with_suggestion(|| "Does the file exist and is readable?")?
-    };
+    let algo_choice = cli.algo_choice.unwrap_or_default();
 
-    let trimmed = match cli.algo_choice.unwrap_or_default() {
-        AlgoChoice::V1 => v1::trim(&contents),
-        AlgoChoice::V2 => v2::trim(&contents),
-    };
-
-    if cli.in_place {
-        // TODO: `write` is not atomic. Perform an atomic write instead (write to temp file, then rename)
-        std::fs::write(&file_path, trimmed)
-            .with_context(|| format!("Failed to write back updates to '{}'", file_path))?;
-    } else {
+    // Edge case: read from stdin only, write to stdout only
+    if read_from_stdin {
+        let trimmed = trim_stdin(&algo_choice)?;
         let mut stdout = std::io::stdout().lock();
         stdout.write_all(&trimmed)?;
+        return Ok(());
+    }
+
+    for file_path in file_paths {
+        // TODO: Skip failed files?
+        let content = std::fs::read(&file_path)
+            .with_context(|| format!("Failed to read file at '{}'", file_path))
+            .with_suggestion(|| "Does the file exist and is readable?")?;
+
+        let trimmed = match &algo_choice {
+            AlgoChoice::V1 => v1::trim(&content),
+            AlgoChoice::V2 => v2::trim(&content),
+        };
+
+        if cli.in_place {
+            // TODO: `write` is not atomic. Perform an atomic write instead (write to temp file, then rename)
+            std::fs::write(&file_path, trimmed)
+                .with_context(|| format!("Failed to write back updates to '{}'", file_path))?;
+        } else {
+            eprintln!("-- Trimmed result of {} --", file_path);
+            let mut stdout = std::io::stdout().lock();
+            stdout.write_all(&trimmed)?;
+        }
     }
 
     Ok(())
@@ -137,4 +160,6 @@ mod tests {
         let result = trim(&input_text);
         assert_eq!(result, expected_result);
     }
+
+    // TODO: CLI tests when reading multiple files
 }
