@@ -214,4 +214,10 @@ mod tests {
             .code(0)
             .stdout(expected);
     }
+
+    #[test]
+    fn test_in_place_cannot_work_with_stdin() {
+        let mut cmd = Command::cargo_bin(assert_cmd::pkg_name!()).unwrap();
+        cmd.arg("-").arg("--in-place").assert().failure().code(1);
+    }
 }
